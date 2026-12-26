@@ -42,4 +42,16 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install pip-audit
-      - run: pip-audit -r requirements.txt
+      # One reviewed exception. Everything else still fails the check.
+      # CVE-2026-137940 (Pillow, all versions up to 13.0.0): ImageMath integer
+      # division can crash the program. ModelShelf does not use ImageMath, and
+      # Pillow itself only uses it to save animated GIFs, which ModelShelf never
+      # does. No fixed version had been released on 2026-12-26.
+      - name: Check the libraries
+        env:
+          REVIEWED: CVE-2026-137940
+        run: |
+          pip-audit -r requirements.txt --ignore-vuln "$REVIEWED"
+          if pip-audit -r requirements.txt >/dev/null 2>&1; then
+            echo "::warning::$REVIEWED is fixed in the current version. Remove the exception from security.yml."
+          fi
