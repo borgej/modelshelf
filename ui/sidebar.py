@@ -208,7 +208,12 @@ class Sidebar(QFrame):
     def clear_filter(self, which: str):
         """Undo one of the sidebar's filters: folder, designer or tag."""
         if which == "folder":
+            # Always emit: when the filtered folder has left the tree, "All
+            # models" is already current and Qt would stay silent.
+            self.tree.blockSignals(True)
             self.tree.setCurrentItem(self.tree.topLevelItem(0))
+            self.tree.blockSignals(False)
+            self.folder_selected.emit("")
             return
         lw = self.designers if which == "designer" else self.tags
         lw.blockSignals(True)

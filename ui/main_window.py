@@ -505,8 +505,7 @@ class MainWindow(QMainWindow):
         self.model.filter.designer = None
         self.model.filter.tag = None
         self.sidebar.reset()
-        self.sidebar.tree.setCurrentItem(self.sidebar.tree.topLevelItem(0))
-        self.model.refilter()
+        self.sidebar.clear_filter("folder")      # refilters
 
     def _sort_changed(self):
         self.model.sort_key = self.sort_box.currentData()
@@ -877,6 +876,8 @@ class MainWindow(QMainWindow):
         self._rebuild_sidebar()
         self._update_count()
         self._update_stats()
+        self.filter_bar.setProperty("shown", None)       # chips carry colours of their own
+        self._update_filter_bar()
         self.detail.viewer.update()
         if self.detail.isVisible():
             self.detail.items = []
