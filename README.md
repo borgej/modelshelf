@@ -52,7 +52,8 @@ repository. Nothing is built on a private computer and uploaded by hand. The
 | pip-audit | The libraries ModelShelf uses are compared with the public database of known vulnerabilities, on every change and once a week. |
 | VirusTotal | Every release file is uploaded to [VirusTotal](https://www.virustotal.com/), where about 70 antivirus engines scan it. The reports are linked from the release notes. |
 
-The result of each check for a release is written in its
+The weekly runs pause if the project has had no activity for 60 days, which is a
+GitHub rule, until they are switched on again. Changes are checked regardless. The result of each check for a release is written in its
 [release notes](https://github.com/borgej/modelshelf/releases). These checks apply from version 0.2.3
 (VirusTotal from 0.2.4); earlier releases do not have them.
 

@@ -1,0 +1,20 @@
+name: Security (weekly)
+
+# Runs the Security checks once a week, because new weaknesses are published
+# all the time. Kept apart from security.yml on purpose: GitHub switches off a
+# workflow with a schedule after 60 days without activity in the repository,
+# and that would also stop the checks that run on every change.
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    uses: ./.github/workflows/security.yml
+    permissions:
+      contents: read
+      security-events: write

@@ -36,7 +36,7 @@ jobs:
       tag: ${{ steps.pick.outputs.tag }}
       release: ${{ steps.pick.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - id: pick
         run: |
@@ -84,9 +84,9 @@ jobs:
       QT_QPA_PLATFORM: offscreen
       MODELSHELF_VERSION: ${{ needs.prepare.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -179,14 +179,14 @@ jobs:
 
       - name: Attach the scan report to this run
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: scan-report
           path: reports/
           if-no-files-found: warn
 
       - name: Attach the build to this run
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ModelShelf-${{ matrix.name }}
           path: ${{ matrix.files }}
@@ -205,13 +205,13 @@ jobs:
       # VT_API_KEY to have every release scanned by about 70 antivirus engines.
       VT_API_KEY: ${{ secrets.VT_API_KEY }}
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: ModelShelf-*
           path: dist
           merge-multiple: true
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: scan-report
@@ -227,7 +227,7 @@ jobs:
       # files were built by this workflow from this commit. Anyone can check it:
       #   gh attestation verify ModelShelf.exe --repo borgej/modelshelf
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: dist/ModelShelf*
 
