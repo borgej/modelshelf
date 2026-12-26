@@ -13,7 +13,7 @@ from PySide6.QtGui import QColor, QGuiApplication, QPalette
 DARK = {
     "bg": "#0f1115", "surface": "#161920", "raised": "#1e222a", "input": "#1a1d24",
     "border": "#2b303a", "border_subtle": "#21252d", "hover": "#252a33",
-    "text": "#eceef2", "text2": "#a2a9b6", "muted": "#6b7280",
+    "text": "#eceef2", "text2": "#a2a9b6", "muted": "#8a92a1",
     "accent": "#ff7a2f", "accent_hover": "#ff8f50", "accent_text": "#1b0d04",
     "accent_subtle": "#35210f", "accent_line": "#6a3813",
     "success": "#34d399", "success_subtle": "#12291f",
@@ -25,11 +25,11 @@ DARK = {
 LIGHT = {
     "bg": "#f3f4f6", "surface": "#ffffff", "raised": "#f1f2f5", "input": "#ffffff",
     "border": "#d6dae1", "border_subtle": "#e5e7ec", "hover": "#eceef2",
-    "text": "#151820", "text2": "#4a5260", "muted": "#8a92a0",
-    "accent": "#e8620c", "accent_hover": "#cf5405", "accent_text": "#ffffff",
+    "text": "#151820", "text2": "#4a5260", "muted": "#626a78",
+    "accent": "#b84a05", "accent_hover": "#9a3d02", "accent_text": "#ffffff",
     "accent_subtle": "#fdebdd", "accent_line": "#f4b58a",
     "success": "#059669", "success_subtle": "#dcf5ea",
-    "warning": "#b45309", "danger": "#dc2626", "danger_subtle": "#fde2e2",
+    "warning": "#b45309", "danger": "#c81e1e", "danger_subtle": "#fde2e2",
     "stage_in": "#f6f7f9", "stage_out": "#e2e6ec", "shadow": "#8090a0",
     "badge_bg": "#e6ffffff",
 }
@@ -114,22 +114,23 @@ class ThemeManager(QObject):
         self.changed.emit()
 
 
-def _check_png() -> str:
-    """QSS can only draw an indicator image from a file, so the tick is
+def _icon_png(name: str, colour: str, size: int = 14) -> str:
+    """QSS can only draw an indicator image from a file, so ticks and arrows are
     rendered from the icon set into the temp folder (one per theme colour)."""
     import os
     import tempfile
     from ui import icons
-    path = os.path.join(tempfile.gettempdir(), f"modelshelf-check-{C['accent_text'].lstrip('#')}.png")
+    path = os.path.join(tempfile.gettempdir(), f"modelshelf-{name}-{C[colour].lstrip('#')}.png")
     if not os.path.exists(path):
-        px = icons.pixmap("check", 14, C["accent_text"], dpr=2.0)
+        px = icons.pixmap(name, size, C[colour], dpr=2.0)
         px.save(path, "PNG")
     return path.replace("\\", "/")
 
 
 def stylesheet() -> str:
     c = C
-    check = _check_png()
+    check = _icon_png("check", "accent_text")
+    arrow = _icon_png("chevron", "text2", 12)
     return f"""
     QWidget {{ color: {c['text']}; font-family: {FONT}; font-size: 13px; }}
     QMainWindow, QDialog, QWidget[role="page"] {{ background: {c['bg']}; }}
@@ -174,6 +175,7 @@ def stylesheet() -> str:
     QPushButton[variant="danger"] {{ background: transparent; color: {c['danger']};
                                      border-color: {c['border']}; }}
     QPushButton[variant="danger"]:hover {{ background: {c['danger_subtle']}; border-color: {c['danger']}; }}
+    QPushButton[variant="danger"]:disabled {{ color: {c['muted']}; border-color: {c['border_subtle']}; }}
     QPushButton[variant="ghost"], QToolButton[variant="ghost"] {{ background: transparent; border: 1px solid transparent; }}
     QPushButton[variant="ghost"]:hover, QToolButton[variant="ghost"]:hover {{ background: {c['hover']}; }}
     QPushButton[variant="chip"] {{
@@ -196,7 +198,8 @@ def stylesheet() -> str:
     QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {{
         border-color: {c['accent']}; }}
     QLineEdit[role="search"] {{ padding-left: 32px; min-height: 22px; }}
-    QComboBox::drop-down {{ border: none; width: 22px; }}
+    QComboBox::drop-down {{ border: none; width: 26px; }}
+    QComboBox::down-arrow {{ image: url({arrow}); width: 12px; height: 12px; }}
     QComboBox QAbstractItemView {{ background: {c['raised']}; border: 1px solid {c['border']};
         selection-background-color: {c['accent_subtle']}; selection-color: {c['text']}; outline: none; padding: 4px; }}
     QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{ width: 0; }}

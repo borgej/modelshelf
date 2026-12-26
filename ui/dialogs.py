@@ -247,6 +247,7 @@ class DuplicatesDialog(QDialog):
         self.setWindowTitle("Duplicate files")
         self.resize(920, 720)
         self.thumbs = thumbs
+        thumbs.ready.connect(self._thumb_ready)
         self.ignored = set(ignored)
         groups: dict[str, list[Item]] = {}
         for it in items:
@@ -297,8 +298,14 @@ class DuplicatesDialog(QDialog):
         return sorted(g, key=lambda i: (not (i.tags or i.notes or i.status or i.favorite), i.mtime or 0,
                                         len(i.path)))[0]
 
+    def _thumb_ready(self, name: str):
+        px = self.thumbs.get(name)
+        for lb in self._waiting.pop(name, []) if px is not None else []:
+            lb.setPixmap(px.scaled(46, 46, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
     def _build(self):
         self.checks = []
+        self._waiting: dict[str, list[QLabel]] = {}      # thumbnails still loading
         body = QWidget()
         lay = QVBoxLayout(body)
         lay.setContentsMargins(0, 6, 8, 6)
@@ -342,6 +349,8 @@ class DuplicatesDialog(QDialog):
                 px = self.thumbs.get(it.thumb) if it.thumb else None
                 if px is not None:
                     th.setPixmap(px.scaled(46, 46, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+                elif it.thumb:
+                    self._waiting.setdefault(it.thumb, []).append(th)
                 th.setStyleSheet(f"background: {theme.C['stage_out']}; border-radius: {theme.R_SM}px;")
                 r.addWidget(th)
                 col = QVBoxLayout()

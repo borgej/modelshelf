@@ -245,6 +245,7 @@ class LibraryGrid(QListView):
     def __init__(self, model: LibraryModel, thumbs: ThumbCache, parent=None):
         super().__init__(parent)
         self.setModel(model)
+        self.setAccessibleName("Models")
         self.thumbs = thumbs
         self.setViewMode(QListView.IconMode)
         self.setResizeMode(QListView.Adjust)
@@ -289,7 +290,9 @@ class LibraryGrid(QListView):
 
     def _relayout(self):
         avail = self.viewport().width() - 2
-        cols = max(1, int((avail + GAP) // (self.target + GAP)))
+        # Nearest whole number of columns: cards may end up a little smaller or
+        # larger than asked for, which beats one huge card in a narrow window.
+        cols = max(1, round((avail + GAP) / (self.target + GAP)))
         cw = avail // cols
         h = int((cw - GAP) * 0.80 + TEXT_H + GAP)
         size = QSize(int(cw), h)

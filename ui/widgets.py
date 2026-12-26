@@ -91,6 +91,7 @@ class TagChip(QFrame):
             b.setIcon(icons.icon("x", 12))
             b.setIconSize(QSize(12, 12))
             b.setCursor(Qt.PointingHandCursor)
+            b.setAccessibleName(f"Remove {text}")
             b.clicked.connect(lambda: self.removed.emit(self.text))
             lay.addWidget(b)
 
@@ -104,6 +105,8 @@ def icon_button(name: str, tooltip: str, text: str = "", variant: str | None = N
     b.setIcon(icons.icon(name, size))
     b.setIconSize(QSize(size, size))
     b.setToolTip(tooltip)
+    if not text:
+        b.setAccessibleName(tooltip.split("\n")[0])      # an icon says nothing to a screen reader
     b.setCursor(Qt.PointingHandCursor)
     b.setProperty("icon_name", name)
     b.setProperty("icon_size", size)
@@ -127,6 +130,7 @@ class SearchBox(QLineEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setProperty("role", "search")
+        self.setAccessibleName("Search models")
         self.setPlaceholderText("Search models, folders, designers, tags…   (Ctrl+F)")
         self.setClearButtonEnabled(True)
         self._icon = QLabel(self)

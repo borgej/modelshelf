@@ -205,6 +205,17 @@ class Sidebar(QFrame):
                 self.tags.setCurrentRow(i)
                 return
 
+    def clear_filter(self, which: str):
+        """Undo one of the sidebar's filters: folder, designer or tag."""
+        if which == "folder":
+            self.tree.setCurrentItem(self.tree.topLevelItem(0))
+            return
+        lw = self.designers if which == "designer" else self.tags
+        lw.blockSignals(True)
+        lw.setCurrentRow(0)
+        lw.blockSignals(False)
+        (self.designer_selected if which == "designer" else self.tag_selected).emit(None)
+
     def reset(self):
         for lw in (self.designers, self.tags):
             lw.blockSignals(True)

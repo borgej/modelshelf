@@ -36,6 +36,7 @@ P = {
     "printer": '<path d="M5 20h14M7 20V9h10v11M9 5h6v4H9z"/><path d="M12 13v3"/>',
     "slicer": '<path d="M4 17l8 4 8-4M4 12.5l8 4 8-4"/><path d="M12 3l8 4.5-8 4.5-8-4.5z"/>',
     "globe": '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    "chevron": '<path d="M5 9l7 7 7-7"/>',
     "info": '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.4v.4"/>',
     "coffee": '<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.2a2.6 2.6 0 0 1 0 5.2H16"/><path d="M8.5 3v3M12 3v3"/>',
     "link": '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',

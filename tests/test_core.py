@@ -348,3 +348,21 @@ def test_unpackaged_run_leaves_the_environment_alone(monkeypatch):
     assert system.child_env()["LD_LIBRARY_PATH"] == "/keep/me"
     with system.external_launch():
         assert os.environ["LD_LIBRARY_PATH"] == "/keep/me"
+
+
+@pytest.mark.parametrize("mode", ["DARK", "LIGHT"])
+def test_text_colours_have_enough_contrast(mode):
+    """WCAG AA: 4.5:1 for every text colour on every surface it is used on."""
+    from ui import theme
+    p = getattr(theme, mode)
+
+    def lum(c):
+        v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+    pairs = [(t, s) for t in ("text", "text2", "muted", "accent", "danger") for s in ("bg", "surface")]
+    pairs += [("accent", "accent_subtle"), ("accent_text", "accent"), ("accent_text", "accent_hover"), ("text", "raised")]
+    for t, bg in pairs:
+        a, b = sorted((lum(p[t]), lum(p[bg])), reverse=True)
+        assert (a + 0.05) / (b + 0.05) >= 4.5, f"{mode}: {t} on {bg}"

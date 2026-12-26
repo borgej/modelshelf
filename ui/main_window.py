@@ -25,8 +25,14 @@ from ui.dialogs import AboutDialog, COFFEE_URL, DuplicatesDialog, LogWindow, Set
 from ui.grid import LibraryGrid, fmt_size
 from ui.library_model import SORTS, LibraryModel, ThumbCache
 from ui.sidebar import Sidebar
-from ui.widgets import SearchBox, hline, icon_button, label, open_external, refresh_icons
+from ui.widgets import FlowLayout, SearchBox, TagChip, hline, icon_button, label, open_external, refresh_icons
 from version import __version__
+
+
+# Below this width the header drops button labels and moves the rarely used
+# buttons into a menu.
+COMPACT_BELOW = 1320
+MIN_SIZE = (900, 560)
 
 
 class ScanThread(QThread):
@@ -56,6 +62,10 @@ class ScanThread(QThread):
         self.scanner.cancel()
 
 
+EMPTY_HELP = ("Point ModelShelf at the folders where your STL, 3MF and other downloads live.\n"
+              "It builds thumbnails and a searchable library. Nothing leaves this PC.")
+
+
 class MainWindow(QMainWindow):
     log_line = Signal(str)
 
@@ -68,6 +78,7 @@ class MainWindow(QMainWindow):
         self.model.sort_key = settings.sort if settings.sort in SORTS else "name"
         self.thumbs = ThumbCache(parent=self)
         self.scan: ScanThread | None = None
+        self._restoring = False
         self.log_window = LogWindow(self)
         self.log_line.connect(self.log_window.append)
         self._pending_upserts: set[int] = set()
@@ -126,6 +137,7 @@ class MainWindow(QMainWindow):
         # ---- header
         header = QFrame()
         header.setProperty("role", "header")
+        header.setMinimumWidth(1)            # _set_compact makes it fit, not the window
         hl = QHBoxLayout(header)
         hl.setContentsMargins(18, 12, 18, 12)
         hl.setSpacing(10)
@@ -134,18 +146,21 @@ class MainWindow(QMainWindow):
         px.setDevicePixelRatio(2.0)
         logo.setPixmap(px)
         hl.addWidget(logo)
-        brand = QVBoxLayout()
+        self.brand = QWidget()
+        brand = QVBoxLayout(self.brand)
+        brand.setContentsMargins(0, 0, 0, 0)
         brand.setSpacing(0)
         brand.addWidget(label("ModelShelf", "h1"))
         brand.addWidget(label("Local 3D model library", "muted"))
-        hl.addLayout(brand)
-        hl.addSpacing(18)
+        hl.addWidget(self.brand)
+        hl.addSpacing(8)
         self.search = SearchBox()
-        self.search.setMinimumWidth(260)
+        self.search.setMinimumWidth(200)
         self.search.setMaximumWidth(520)
         self.search.textChanged.connect(lambda: self._search_timer.start())
         hl.addWidget(self.search, 1)
         self.sort_box = QComboBox()
+        self.sort_box.setAccessibleName("Sort by")
         for key, (txt, _, _) in SORTS.items():
             self.sort_box.addItem(f"Sort: {txt}", key)
         self.sort_box.setCurrentIndex(max(0, self.sort_box.findData(self.model.sort_key)))
@@ -167,12 +182,17 @@ class MainWindow(QMainWindow):
         self.b_coffee = icon_button("coffee", f"Like ModelShelf? Buy me a coffee\n{COFFEE_URL}", variant="ghost")
         self.b_coffee.setProperty("icon_color", "warning")
         self.b_coffee.clicked.connect(lambda: open_external(COFFEE_URL))
-        self.b_scan = icon_button("refresh", "Look for new and changed files (F5)", "Scan library", variant="primary")
-        self.b_scan.setProperty("icon_color", "accent_text")
+        self.b_scan = icon_button("refresh", "Look for new and changed files (F5)", "Scan library")
         self.b_scan.clicked.connect(self.start_scan)
         for b in (self.b_printer, self.b_dupes, self.b_log, self.b_theme, self.b_settings, self.b_about, self.b_coffee,
                   self.b_scan):
             hl.addWidget(b)
+        self.b_overflow = icon_button("more", "More", variant="ghost")
+        self.b_overflow.clicked.connect(self._overflow_menu)
+        self.b_overflow.hide()
+        hl.addWidget(self.b_overflow)
+        self._compact = False
+        self.setMinimumSize(*MIN_SIZE)
         root.addWidget(header)
 
         page = QVBoxLayout()
@@ -181,8 +201,10 @@ class MainWindow(QMainWindow):
         root.addLayout(page, 1)
 
         # ---- chips
-        chips = QHBoxLayout()
-        chips.setSpacing(8)
+        chip_row = QHBoxLayout()
+        chip_box = QWidget()
+        chips = FlowLayout(chip_box, 8)          # wraps in a narrow window
+        chip_row.addWidget(chip_box, 1)
         self.status_chips: dict[str, QPushButton] = {}
         for key, txt in (("", "All"), ("favorite", "★ Favourites"), ("to_print", "To print"),
                          ("printed", "Printed")):
@@ -195,11 +217,9 @@ class MainWindow(QMainWindow):
             self.status_chips[key] = b
         self.status_chips[""].setChecked(True)
         sep = QFrame()
-        sep.setFixedSize(1, 22)
+        sep.setFixedSize(1, 26)
         sep.setProperty("role", "divider")
-        chips.addSpacing(6)
         chips.addWidget(sep)
-        chips.addSpacing(6)
         self.kind_chips: dict[str, QPushButton] = {}
         for kind in ("STL", "3MF", "OBJ", "GCODE", "ZIP", "CAD"):
             b = QPushButton(kind)
@@ -209,12 +229,12 @@ class MainWindow(QMainWindow):
             b.clicked.connect(self._kinds_changed)
             chips.addWidget(b)
             self.kind_chips[kind] = b
-        chips.addStretch()
         self.size_slider = QSlider(Qt.Horizontal)
         self.size_slider.setRange(150, 380)
         self.size_slider.setValue(self.s.card_size)
         self.size_slider.setFixedWidth(120)
         self.size_slider.setToolTip("Card size")
+        self.size_slider.setAccessibleName("Card size")
         self.size_slider.valueChanged.connect(self._card_size)
         self.b_panel = icon_button("panel", "Show / hide the details panel", variant="ghost")
         self.b_panel.setCheckable(True)
@@ -222,10 +242,17 @@ class MainWindow(QMainWindow):
         self.b_panel.toggled.connect(self._toggle_details)
         ic = QLabel()
         ic.setPixmap(icons.pixmap("image", 14, theme.C["muted"]))
-        chips.addWidget(ic)
-        chips.addWidget(self.size_slider)
-        chips.addWidget(self.b_panel)
-        page.addLayout(chips)
+        for x in (ic, self.size_slider, self.b_panel):
+            chip_row.addWidget(x, 0, Qt.AlignTop if x is not ic else Qt.AlignVCenter)
+        self.size_slider.setFixedHeight(self.b_panel.sizeHint().height())
+        page.addLayout(chip_row)
+
+        # ---- filters chosen in the sidebar, always in sight
+        self.filter_bar = QWidget()
+        self.filter_flow = FlowLayout(self.filter_bar, 6)
+        self.filter_bar.hide()
+        page.addWidget(self.filter_bar)
+        self.model.visibleChanged.connect(self._update_filter_bar)
 
         # ---- body
         self.splitter = QSplitter(Qt.Horizontal)
@@ -253,7 +280,7 @@ class MainWindow(QMainWindow):
         self.detail.user_changed.connect(self._user_changed)
         self.detail.tag_clicked.connect(self.sidebar.select_tag)
         self.detail.closed.connect(lambda: self.b_panel.setChecked(False))
-        self.detail.setVisible(False)
+        self.detail.setVisible(self.s.show_details)
         self.splitter.addWidget(self.detail)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
@@ -301,8 +328,7 @@ class MainWindow(QMainWindow):
         self.empty_title = label("Add your model folders", "h1")
         self.empty_title.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.empty_title)
-        self.empty_sub = label("Point ModelShelf at the folders where your STL, 3MF and other downloads live.\n"
-                               "It builds thumbnails and a searchable library — nothing leaves this PC.", "sub")
+        self.empty_sub = label(EMPTY_HELP, "sub", wrap=True)
         self.empty_sub.setAlignment(Qt.AlignCenter)
         lay.addWidget(self.empty_sub)
         row = QHBoxLayout()
@@ -375,13 +401,15 @@ class MainWindow(QMainWindow):
             no_roots = not self.s.roots
             self.empty_title.setText("Add your model folders" if no_roots else "Scanning your library…"
                                      if self.scan else "No models found")
+            self.empty_sub.setText(EMPTY_HELP)
             self.empty_sub.setVisible(no_roots)
             self.empty_btn.setVisible(no_roots or not self.scan)
             self.empty_clear.setVisible(False)
         elif n == 0:
             self.center.setCurrentWidget(self.empty)
             self.empty_title.setText("Nothing matches")
-            self.empty_sub.setVisible(False)
+            self.empty_sub.setText("No model fits all of this: " + ", ".join(self._filter_summary()))
+            self.empty_sub.setVisible(True)
             self.empty_btn.setVisible(False)
             self.empty_clear.setVisible(True)
         else:
@@ -395,8 +423,13 @@ class MainWindow(QMainWindow):
         cur = self.grid.currentIndex()
         cur_id = cur.data(Qt.UserRole + 1).id if cur.isValid() else None
         scroll = self.grid.verticalScrollBar().value()
-        self.model.refilter()
-        self._restore_selection(sel_ids, cur_id)
+        self._restoring = True               # the reset clears the selection for a moment
+        try:
+            self.model.refilter()
+            self._restore_selection(sel_ids, cur_id)
+        finally:
+            self._restoring = False
+        self._selection_changed()
         self.grid.verticalScrollBar().setValue(scroll)
 
     def _restore_selection(self, ids, cur_id=None):
@@ -425,6 +458,30 @@ class MainWindow(QMainWindow):
     def _kinds_changed(self):
         self.model.filter.kinds = {k for k, b in self.kind_chips.items() if b.isChecked()}
         self.model.refilter()
+
+    def _sidebar_filters(self) -> list[tuple[str, str]]:
+        f = self.model.filter
+        return [(k, v) for k, v in (("folder", os.path.basename(f.folder) or f.folder), ("designer", f.designer),
+                                    ("tag", f.tag)) if v]
+
+    def _filter_summary(self) -> list[str]:
+        f = self.model.filter
+        out = [f"\u201c{f.text.strip()}\u201d"] if f.text.strip() else []
+        out += [f"{k} {v}" for k, v in self._sidebar_filters()]
+        out += [{"favorite": "favourites", "to_print": "to print", "printed": "printed"}[f.status]] if f.status else []
+        return out + (["type " + " or ".join(sorted(f.kinds))] if f.kinds else [])
+
+    def _update_filter_bar(self):
+        active = self._sidebar_filters()
+        if active != self.filter_bar.property("shown"):
+            self.filter_bar.setProperty("shown", active)
+            self.filter_flow.clear()
+            for kind, value in active:
+                chip = TagChip(f"{kind.capitalize()}: {value}")
+                chip.removed.connect(lambda _t, k=kind: self.sidebar.clear_filter(k))
+                self.filter_flow.addWidget(chip)
+                chip.show()
+        self.filter_bar.setVisible(bool(active))
 
     def _folder_filter(self, folder):
         self.model.filter.folder = folder
@@ -466,8 +523,10 @@ class MainWindow(QMainWindow):
 
     # ================================================================== selection & details
     def _selection_changed(self, *_):
+        if self._restoring:
+            return
         items = self.grid.selected_items()
-        show = bool(items) and self.b_panel.isChecked()
+        show = self.b_panel.isChecked()
         self.detail.setVisible(show)
         if show:
             tags = sorted({t for i in self.model.items.values() for t in i.tags}, key=str.lower)
@@ -564,9 +623,34 @@ class MainWindow(QMainWindow):
         else:
             self.open_settings()
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._set_compact(self.width() < COMPACT_BELOW)
+
+    def _set_compact(self, on: bool):
+        if on == self._compact:
+            return
+        self._compact = on
+        self.brand.setVisible(not on)
+        self.b_dupes.setText("" if on else "Duplicates")
+        self.b_dupes.setAccessibleName("Duplicates")
+        for b in (self.b_log, self.b_about, self.b_coffee):
+            b.setVisible(not on)
+        self.b_overflow.setVisible(on)
+        self._update_printer_button()
+
+    def _overflow_menu(self):
+        m = QMenu(self)
+        m.addAction(icons.icon("log"), "Log", self.log_window.show)
+        m.addAction(icons.icon("info"), "About ModelShelf", self.show_about)
+        m.addAction(icons.icon("coffee", color=theme.C["warning"]), "Buy me a coffee", lambda: open_external(COFFEE_URL))
+        m.exec(self.b_overflow.mapToGlobal(self.b_overflow.rect().bottomLeft()))
+
     def _update_printer_button(self):
         self.b_printer.setVisible(bool(self.s.printer_url))
-        self.b_printer.setText(self.s.printer_name or "Printer")
+        name = self.s.printer_name or "Printer"
+        self.b_printer.setText("" if self._compact else name)
+        self.b_printer.setAccessibleName(f"Open the web page of {name}")
         self.b_printer.setToolTip(f"Open the printer's web page\n{self.s.printer_url}")
 
     def _context_menu(self, pos):
@@ -766,6 +850,7 @@ class MainWindow(QMainWindow):
         dlg.ignore.connect(self.lib.ignore_duplicate)
         dlg.reveal.connect(lambda it: self._act("explorer", [it]))
         dlg.exec()
+        dlg.deleteLater()
 
     def _dupes_recycle(self, items):
         self.recycle(items)

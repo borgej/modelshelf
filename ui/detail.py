@@ -106,6 +106,9 @@ class PhotoDialog(QDialog):
 
 # --------------------------------------------------------------------------- panel
 
+MIN_WIDTH = 320
+
+
 class DetailPanel(QFrame):
     action = Signal(str, list)                 # action name, items
     user_changed = Signal(list, dict)          # ids, fields
@@ -118,7 +121,7 @@ class DetailPanel(QFrame):
         self.thumbs = thumbs
         self.items: list[Item] = []
         self.all_tags: list[str] = []
-        self.setMinimumWidth(320)
+        self.setMinimumWidth(MIN_WIDTH)
         self.setMaximumWidth(460)
         self.setProperty("role", "panel")
 
@@ -128,6 +131,14 @@ class DetailPanel(QFrame):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         outer.addWidget(scroll)
+        self._scroll = scroll
+        # Shown while nothing is selected. The panel keeps its place then, so
+        # selecting a card never moves the cards (which broke double-click).
+        self._placeholder = label("Select a model to see it in 3D,\nwith its details, tags and notes.", "muted", wrap=True)
+        self._placeholder.setAlignment(Qt.AlignCenter)
+        self._placeholder.setContentsMargins(24, 0, 24, 0)
+        outer.addWidget(self._placeholder)
+        scroll.hide()
         body = QWidget()
         scroll.setWidget(body)
         lay = QVBoxLayout(body)
@@ -239,6 +250,7 @@ class DetailPanel(QFrame):
         lay.addWidget(self.tag_wrap)
         self.tag_input = QLineEdit()
         self.tag_input.setPlaceholderText("Add tag and press Enter")
+        self.tag_input.setAccessibleName("Add tag")
         self.tag_input.returnPressed.connect(self._add_tag)
         self.completer = QCompleter([])
         self.completer.setCaseSensitivity(Qt.CaseInsensitive)
@@ -250,6 +262,7 @@ class DetailPanel(QFrame):
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText("Print settings, what worked, what to change…")
         self.notes.setFixedHeight(96)
+        self.notes.setAccessibleName("Notes")
         self._notes_timer = QTimer(self, singleShot=True, interval=600, timeout=self._save_notes)
         self.notes.textChanged.connect(self._notes_timer.start)
         lay.addWidget(self.notes)
@@ -267,6 +280,8 @@ class DetailPanel(QFrame):
         self.items = items
         self.all_tags = all_tags
         self.completer.setModel(QStringListModel(all_tags, self.completer))
+        self._scroll.setVisible(bool(items))
+        self._placeholder.setVisible(not items)
         if not items:
             self.viewer.clear()
             return
@@ -415,6 +430,7 @@ class DetailPanel(QFrame):
         self.photos_scroll.setVisible(bool(it.photos))
         for idx, ref in enumerate(it.photos[:16]):
             b = QPushButton()
+            b.setAccessibleName(f"Photo {idx + 1}: {os.path.basename(ref)}")
             b.setFixedSize(64, 64)
             b.setProperty("variant", "ghost")
             b.setToolTip(os.path.basename(ref))
