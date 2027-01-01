@@ -253,7 +253,7 @@ class MainWindow(QMainWindow):
         page.addLayout(chip_row)
 
         # ---- filament colours in the library
-        self.rack = FilamentRack()
+        self.rack = FilamentRack(after=self.b_panel)
         self.rack.changed.connect(self._colours_changed)
         page.addWidget(self.rack)
 
@@ -379,7 +379,9 @@ class MainWindow(QMainWindow):
         self.sidebar.rebuild(list(self.model.items.values()), self._roots_norm())
         groups = group_colours([i.colors for i in self.model.items.values()], MAX_SWATCHES)
         if self.rack.set_groups(groups):
-            self._colours_changed()
+            self.model.filter.colours = self.rack.members()
+            self._refilter_keep()           # not the user's doing: leave selection and scroll alone
+        self._update_filter_bar()           # a chip knows its swatch by colour, which may have changed
         self._update_kind_counts()
 
     def _update_kind_counts(self):

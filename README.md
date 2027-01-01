@@ -151,6 +151,7 @@ designer, and your own tags and notes.
 * Search across file names, folders, designers, tags and notes. Put a minus in
   front of a word to exclude it, for example `holder -phone`.
 * Filter by file type, favourites, your print queue or what you have already printed.
+* Filter by filament colour: one swatch for every colour in your library, with near-identical shades grouped together. Pick several to see models in any of them. Works for files that store colours, such as 3MF and G-code.
 * Browse by folder, by designer or by tag. What you picked is shown above the
   models, and one click removes it.
 * Sort by name, date, file size, model size, folder or designer.

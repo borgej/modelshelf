@@ -63,8 +63,10 @@ class Swatch(QAbstractButton):
 class FilamentRack(QWidget):
     changed = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, after: QWidget, parent=None):
+        """`after`: the control that comes before the swatches when tabbing."""
         super().__init__(parent)
+        self._after = after
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(8)
@@ -84,6 +86,7 @@ class FilamentRack(QWidget):
         if [(g.hex, g.members) for g in groups] == [(g.hex, g.members) for g in self._groups]:
             return False
         before = self.members()
+        focused = next((s.group.members for s in self.swatches if s.hasFocus()), frozenset())
         self._groups = groups
         self._flow.clear()
         self.swatches = []
@@ -95,6 +98,11 @@ class FilamentRack(QWidget):
             s.show()
             self.swatches.append(s)
         self.setVisible(len(groups) > 1)
+        for a, b in zip([self._after, *self.swatches], self.swatches):
+            QWidget.setTabOrder(a, b)
+        again = next((s for s in self.swatches if s.group.members & focused), None)
+        if again is not None:
+            again.setFocus()
         return self.members() != before
 
     def members(self) -> set[str]:
