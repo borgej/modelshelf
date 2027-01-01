@@ -43,8 +43,8 @@ class SettingsDialog(QDialog):
         body.setProperty("role", "page")
         scroll.setWidget(body)
         lay = QVBoxLayout(body)
-        lay.setContentsMargins(22, 18, 22, 12)
-        lay.setSpacing(10)
+        lay.setContentsMargins(24, 16, 24, 12)
+        lay.setSpacing(12)
 
         # --- library
         lay.addWidget(label("Library folders", "h2"))
@@ -67,7 +67,7 @@ class SettingsDialog(QDialog):
 
         form = QFormLayout()
         form.setLabelAlignment(Qt.AlignLeft)
-        form.setHorizontalSpacing(18)
+        form.setHorizontalSpacing(16)
         form.setVerticalSpacing(8)
         self.inc_gcode = QCheckBox("G-code (sliced files)"); self.inc_gcode.setChecked(s.include_gcode)
         self.inc_zip = QCheckBox("ZIP archives (downloads from Thingiverse, Printables…)"); self.inc_zip.setChecked(s.include_zip)
@@ -87,7 +87,7 @@ class SettingsDialog(QDialog):
         lay.addWidget(hline())
         lay.addWidget(label("Appearance", "h2"))
         form = QFormLayout()
-        form.setHorizontalSpacing(18)
+        form.setHorizontalSpacing(16)
         form.setVerticalSpacing(8)
         self.theme_box = QComboBox()
         for key, txt in (("system", "Follow Windows"), ("dark", "Dark"), ("light", "Light")):
@@ -113,7 +113,7 @@ class SettingsDialog(QDialog):
         lay.addWidget(label("Used for the weight shown on models that haven't been sliced. It's an estimate: "
                             "solid walls plus partial infill.", "sub", wrap=True))
         form = QFormLayout()
-        form.setHorizontalSpacing(18)
+        form.setHorizontalSpacing(16)
         form.setVerticalSpacing(8)
         self.material = QComboBox()
         for m, d in MATERIALS.items():
@@ -131,7 +131,7 @@ class SettingsDialog(QDialog):
         lay.addWidget(hline())
         lay.addWidget(label("Slicer & performance", "h2"))
         form = QFormLayout()
-        form.setHorizontalSpacing(18)
+        form.setHorizontalSpacing(16)
         form.setVerticalSpacing(8)
         srow = QHBoxLayout()
         self.slicer = QComboBox()
@@ -165,7 +165,7 @@ class SettingsDialog(QDialog):
         bb.accepted.connect(self._save)
         bb.rejected.connect(self.reject)
         foot = QHBoxLayout()
-        foot.setContentsMargins(22, 8, 22, 14)
+        foot.setContentsMargins(24, 8, 24, 12)
         foot.addWidget(bb)
         outer.addLayout(foot)
         self.rerender = False
@@ -258,7 +258,7 @@ class DuplicatesDialog(QDialog):
         self.checks: list[tuple[QCheckBox, Item, str]] = []
 
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(20, 16, 20, 14)
+        lay.setContentsMargins(20, 16, 20, 12)
         head = QHBoxLayout()
         head.addWidget(label("Duplicate files", "h1"))
         head.addStretch()
@@ -309,7 +309,7 @@ class DuplicatesDialog(QDialog):
         body = QWidget()
         lay = QVBoxLayout(body)
         lay.setContentsMargins(0, 6, 8, 6)
-        lay.setSpacing(10)
+        lay.setSpacing(12)
         shown = 0
         wasted = 0
         for sha, g in self.groups:
@@ -325,13 +325,13 @@ class DuplicatesDialog(QDialog):
             card = QFrame()
             card.setProperty("role", "panel")
             cl = QVBoxLayout(card)
-            cl.setContentsMargins(12, 10, 12, 10)
+            cl.setContentsMargins(12, 12, 12, 12)
             cl.setSpacing(6)
             h = QHBoxLayout()
             h.addWidget(label(f"{len(g)}×  {fmt_size(g[0].size)} each", "mono"))
             h.addStretch()
             w = label(f"{fmt_size((g[0].size or 0) * (len(g) - 1))} wasted", "mono")
-            w.setStyleSheet(f"color: {theme.C['accent']};")
+            w.setStyleSheet(f"color: {theme.C['warning']};")
             h.addWidget(w)
             ib = QCheckBox("Ignore this set")
             ib.setChecked(ign)
@@ -364,7 +364,7 @@ class DuplicatesDialog(QDialog):
                 if it is keep:
                     k = label("keep")
                     k.setStyleSheet(f"color: {theme.C['success']}; border: 1px solid {theme.C['success']};"
-                                    f"border-radius: {theme.R_SM}px; padding: 1px 6px; font-size: 11px;")
+                                    f"border-radius: {theme.R_SM}px; padding: 1px 6px; font-size: {theme.FS_META}px;")
                     r.addWidget(k, 0, Qt.AlignVCenter)
                 show = icon_button("explorer", f"Show in {FILE_MANAGER}", variant="ghost", size=14)
                 show.clicked.connect(lambda _=False, i=it: self.reveal.emit(i))
@@ -437,7 +437,7 @@ class LogWindow(QDialog):
         lay = QVBoxLayout(self)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
-        self.text.setStyleSheet(f"font-family: {theme.MONO}; font-size: 12px;")
+        self.text.setStyleSheet(f"font-family: {theme.MONO}; font-size: {theme.FS_META}px;")
         self.text.setMaximumBlockCount(20000)
         lay.addWidget(self.text)
         row = QHBoxLayout()
@@ -480,11 +480,11 @@ class AboutDialog(QDialog):
         self.setWindowTitle("About ModelShelf")
         self.setFixedWidth(460)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(26, 24, 26, 20)
+        lay.setContentsMargins(24, 24, 24, 20)
         lay.setSpacing(12)
 
         head = QHBoxLayout()
-        head.setSpacing(14)
+        head.setSpacing(12)
         logo = QLabel()
         px = icons.app_icon_pixmap(128)
         px.setDevicePixelRatio(2.0)

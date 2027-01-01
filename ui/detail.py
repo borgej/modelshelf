@@ -7,9 +7,9 @@ import os
 import zipfile
 
 from PySide6.QtCore import QObject, QRunnable, QSize, QStringListModel, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QCompleter, QDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-                               QLineEdit, QMenu, QPlainTextEdit, QPushButton, QScrollArea,
+                               QLineEdit, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
 from core.db import Item
@@ -107,6 +107,7 @@ class PhotoDialog(QDialog):
 # --------------------------------------------------------------------------- panel
 
 MIN_WIDTH = 320
+IDLE_THUMB = 40
 
 
 class DetailPanel(QFrame):
@@ -114,6 +115,7 @@ class DetailPanel(QFrame):
     user_changed = Signal(list, dict)          # ids, fields
     tag_clicked = Signal(str)
     closed = Signal()
+    picked = Signal(int)                       # a model in the idle list, by id
 
     def __init__(self, settings: Settings, thumbs, parent=None):
         super().__init__(parent)
@@ -134,15 +136,30 @@ class DetailPanel(QFrame):
         self._scroll = scroll
         # Shown while nothing is selected. The panel keeps its place then, so
         # selecting a card never moves the cards (which broke double-click).
-        self._placeholder = label("Select a model to see it in 3D,\nwith its details, tags and notes.", "muted", wrap=True)
-        self._placeholder.setAlignment(Qt.AlignCenter)
-        self._placeholder.setContentsMargins(24, 0, 24, 0)
+        self._placeholder = QWidget()
+        idle = QVBoxLayout(self._placeholder)
+        idle.setContentsMargins(12, 16, 12, 12)
+        idle.setSpacing(8)
+        self._idle_title = label("", "h3")
+        idle.addWidget(self._idle_title)
+        self._idle_list = QListWidget()
+        self._idle_list.setAccessibleName("Suggested models")
+        self._idle_list.setIconSize(QSize(IDLE_THUMB, IDLE_THUMB))
+        self._idle_list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self._idle_list.setTextElideMode(Qt.ElideRight)
+        self._idle_list.itemClicked.connect(lambda i: self.picked.emit(i.data(Qt.UserRole)))
+        self._idle_list.itemActivated.connect(lambda i: self.picked.emit(i.data(Qt.UserRole)))
+        idle.addWidget(self._idle_list, 1)
+        self._idle_hint = label("Select a model to see it in 3D, with its details, tags and notes.", "muted", wrap=True)
+        idle.addWidget(self._idle_hint)
+        self._idle_key = None
+        thumbs.ready.connect(self._idle_thumb_ready)
         outer.addWidget(self._placeholder)
         scroll.hide()
         body = QWidget()
         scroll.setWidget(body)
         lay = QVBoxLayout(body)
-        lay.setContentsMargins(14, 12, 14, 16)
+        lay.setContentsMargins(12, 12, 12, 16)
         lay.setSpacing(12)
         self.body_layout = lay
 
@@ -258,7 +275,8 @@ class DetailPanel(QFrame):
         lay.addWidget(self.tag_input)
 
         # notes
-        lay.addWidget(label("NOTES", "h3"))
+        self.notes_lbl = label("NOTES", "h3")
+        lay.addWidget(self.notes_lbl)
         self.notes = QPlainTextEdit()
         self.notes.setPlaceholderText("Print settings, what worked, what to change…")
         self.notes.setFixedHeight(96)
@@ -268,10 +286,35 @@ class DetailPanel(QFrame):
         lay.addWidget(self.notes)
         lay.addStretch()
 
-        self._single_widgets = [self.viewer, self.viewer_hint, reset, self.path_lbl, self.notes,
+        self._single_widgets = [self.viewer, self.viewer_hint, reset, self.path_lbl, self.notes, self.notes_lbl,
                                 self.b_explorer]
 
     # ------------------------------------------------------------------ populate
+    def set_idle(self, title: str, items: list[Item], total: int):
+        """What the panel lists while nothing is selected."""
+        key = (title, total, tuple((i.id, i.label, i.thumb) for i in items), theme.MODE)
+        if key == self._idle_key:
+            return
+        self._idle_key = key
+        self._idle_title.setText(f"{title} \u00b7 {total}" if total else title)
+        self._idle_title.setVisible(bool(items))
+        self._idle_list.clear()
+        for it in items:
+            row = QListWidgetItem(it.label)
+            row.setSizeHint(QSize(0, IDLE_THUMB + 8))
+            row.setData(Qt.UserRole, it.id)
+            row.setData(Qt.UserRole + 1, it.thumb)
+            row.setToolTip(it.path)
+            px = self.thumbs.get(it.thumb) if it.thumb else None
+            row.setIcon(QIcon(px if px is not None else icons.pixmap("cube", IDLE_THUMB, theme.C["muted"])))
+            self._idle_list.addItem(row)
+
+    def _idle_thumb_ready(self, name: str):
+        for r in range(self._idle_list.count()):
+            row = self._idle_list.item(r)
+            if row.data(Qt.UserRole + 1) == name:
+                row.setIcon(QIcon(self.thumbs.get(name)))
+
     def set_items(self, items: list[Item], all_tags: list[str]):
         if self._notes_timer.isActive():
             self._notes_timer.stop()
@@ -293,7 +336,7 @@ class DetailPanel(QFrame):
 
         if single:
             self.kind_lbl.setText(f"{it.kind} FILE" if it.kind != "GCODE" else "SLICED G-CODE")
-            self.title.setText(soft_wrap(it.title if (it.title and it.kind == "3MF") else it.name))
+            self.title.setText(soft_wrap(it.label))
             self.designer.setText(f"by {it.designer}" if it.designer else "")
             self.designer.setVisible(bool(it.designer))
             self.path_lbl.set_path(it.path)
@@ -389,7 +432,7 @@ class DetailPanel(QFrame):
             box = QWidget()
             hl = QHBoxLayout(box)
             hl.setContentsMargins(0, 0, 0, 0)
-            hl.setSpacing(5)
+            hl.setSpacing(4)
             for col in items[0].colors:
                 dot = QLabel()
                 dot.setFixedSize(16, 16)

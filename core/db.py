@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -38,6 +39,24 @@ CREATE TABLE IF NOT EXISTS dup_ignore (sha256 TEXT PRIMARY KEY);
 """
 
 USER_FIELDS = ("status", "favorite", "tags", "notes")
+
+
+_ID_PREFIX = re.compile(r"^\d{5,}[_ -]+")                       # 2623860_Elephant_Family_Puzzle
+_ID_SUFFIX = re.compile(r"\s+-\s+\d{5,}$")                      # Spanner 16mm - 2282196
+_COPY = re.compile(r"\s*(\(\d+\))$")                          # ... (1)
+
+
+def download_name(file_name: str) -> str:
+    """A zip's name without what the download site added to it."""
+    stem = os.path.splitext(file_name)[0]
+    copy = _COPY.search(stem)
+    s = stem[: copy.start()] if copy else stem
+    s = re.sub(r"[-_ ]model_files$", "", s)
+    s = _ID_SUFFIX.sub("", _ID_PREFIX.sub("", s))
+    s = re.sub(r"[_\s]+", " ", s).strip(" -")
+    if len(s) < 3 or not any(ch.isalpha() for ch in s):
+        return file_name
+    return f"{s} {copy.group(1)}" if copy else s
 
 
 @dataclass
@@ -83,9 +102,16 @@ class Item:
         self.folder = os.path.dirname(self.path)
         self.search_blob = " ".join(
             [self.name, self.title or "", self.designer or "", self.folder, " ".join(self.tags),
-             self.notes or "", self.kind]
+             self.notes or "", self.kind, self.label]
         ).lower()
         return self
+
+    @property
+    def label(self) -> str:
+        """What the model is called in the interface. The file name stays searchable."""
+        if self.kind == "3MF" and len(self.title or "") > 2:
+            return self.title
+        return download_name(self.name) if self.kind == "ZIP" else self.name
 
     @property
     def dims(self) -> tuple[float, float, float] | None:

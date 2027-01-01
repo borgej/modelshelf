@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import heapq
 import os
 import subprocess
 import sys
@@ -33,6 +34,7 @@ from version import __version__
 # buttons into a menu.
 COMPACT_BELOW = 1320
 MIN_SIZE = (900, 560)
+IDLE_ROWS = 12                 # models listed in the details panel while nothing is selected
 
 
 class ScanThread(QThread):
@@ -93,6 +95,7 @@ class MainWindow(QMainWindow):
         self._build()
         theme_mgr.changed.connect(self._on_theme)
         self.model.visibleChanged.connect(self._update_stats)
+        self.model.visibleChanged.connect(self._update_kind_counts)
         self.model.visibleChanged.connect(self._update_count)
         self.grid.selectionModel().selectionChanged.connect(self._selection_changed)
         self.model.modelReset.connect(self._selection_changed)
@@ -139,8 +142,8 @@ class MainWindow(QMainWindow):
         header.setProperty("role", "header")
         header.setMinimumWidth(1)            # _set_compact makes it fit, not the window
         hl = QHBoxLayout(header)
-        hl.setContentsMargins(18, 12, 18, 12)
-        hl.setSpacing(10)
+        hl.setContentsMargins(16, 12, 16, 12)
+        hl.setSpacing(12)
         logo = QLabel()
         px = icons.app_icon_pixmap(80)
         px.setDevicePixelRatio(2.0)
@@ -196,7 +199,7 @@ class MainWindow(QMainWindow):
         root.addWidget(header)
 
         page = QVBoxLayout()
-        page.setContentsMargins(16, 14, 16, 0)
+        page.setContentsMargins(16, 12, 16, 0)
         page.setSpacing(12)
         root.addLayout(page, 1)
 
@@ -279,6 +282,7 @@ class MainWindow(QMainWindow):
         self.detail.viewer.status.connect(self.log)
         self.detail.user_changed.connect(self._user_changed)
         self.detail.tag_clicked.connect(self.sidebar.select_tag)
+        self.detail.picked.connect(self._show_model)
         self.detail.closed.connect(lambda: self.b_panel.setChecked(False))
         self.detail.setVisible(self.s.show_details)
         self.splitter.addWidget(self.detail)
@@ -292,7 +296,7 @@ class MainWindow(QMainWindow):
         # ---- status bar
         sb = self.statusBar()
         sb.setSizeGripEnabled(False)
-        sb.setContentsMargins(14, 2, 14, 2)
+        sb.setContentsMargins(16, 2, 16, 2)
         self.scan_lbl = QLabel("")
         self.scan_bar = QProgressBar()
         self.scan_bar.setFixedWidth(220)
@@ -369,22 +373,12 @@ class MainWindow(QMainWindow):
         self._update_kind_counts()
 
     def _update_kind_counts(self):
-        counts: dict[str, int] = {}
-        status = {"favorite": 0, "to_print": 0, "printed": 0}
-        for it in self.model.items.values():
-            counts[it.kind] = counts.get(it.kind, 0) + 1
-            if it.favorite:
-                status["favorite"] += 1
-            if it.status in status:
-                status[it.status] += 1
+        status, kinds, present = self.model.facet_counts()
         for kind, b in self.kind_chips.items():
-            n = counts.get(kind, 0)
-            b.setText(f"{kind if kind != 'GCODE' else 'G-code'} · {n}")
-            b.setVisible(n > 0 or b.isChecked())
-        self.status_chips[""].setText(f"All · {len(self.model.items)}")
-        self.status_chips["favorite"].setText(f"★ Favourites · {status['favorite']}")
-        self.status_chips["to_print"].setText(f"To print · {status['to_print']}")
-        self.status_chips["printed"].setText(f"Printed · {status['printed']}")
+            b.setText(f"{kind if kind != 'GCODE' else 'G-code'} · {kinds.get(kind, 0)}")
+            b.setVisible(kind in present or b.isChecked())
+        for key, name in (("", "All"), ("favorite", "★ Favourites"), ("to_print", "To print"), ("printed", "Printed")):
+            self.status_chips[key].setText(f"{name} · {status[key]}")
 
     def _update_stats(self):
         """Disk usage of what's in view, shown at the foot of the sidebar."""
@@ -530,6 +524,25 @@ class MainWindow(QMainWindow):
         if show:
             tags = sorted({t for i in self.model.items.values() for t in i.tags}, key=str.lower)
             self.detail.set_items(items, tags)
+            if not items:
+                self._fill_idle_panel()
+
+    def _fill_idle_panel(self):
+        """Nothing selected: offer the print queue, else what came in last."""
+        everything = self.model.items.values()
+        queue = sorted((i for i in everything if i.status == "to_print"), key=lambda i: i.label.lower())
+        if queue:
+            self.detail.set_idle("PRINT QUEUE", queue[:IDLE_ROWS], len(queue))
+        else:
+            self.detail.set_idle("NEWEST FILES", heapq.nlargest(IDLE_ROWS, everything, key=lambda i: i.mtime or 0), 0)
+
+    def _show_model(self, item_id: int):
+        if self.model.row_of(item_id) is None:
+            self.clear_filters()
+        row = self.model.row_of(item_id)
+        if row is not None:
+            self.grid.setCurrentIndex(self.model.index(row))
+            self.grid.scrollTo(self.model.index(row))
 
     def _user_changed(self, ids, fields):
         self.lib.set_user(ids, **fields)
@@ -1008,6 +1021,8 @@ def run():
     if os.environ.get("MODELSHELF_VIEWER_TEST"):
         _viewer_selftest(os.environ["MODELSHELF_VIEWER_TEST"])
         sys.exit(app.exec())
+    from ui.focus_ring import FocusRing
+    FocusRing(app)
     w = MainWindow(s, tm)
     _install_error_hook(w)
     w._on_theme()

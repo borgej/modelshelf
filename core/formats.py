@@ -675,6 +675,10 @@ def read_zip(data_or_path) -> LoadResult:
         if r.embedded_thumb and res.embedded_thumb is None:
             res.embedded_thumb = r.embedded_thumb
     if loaded:
+        if len(loaded) > 1:
+            # How far the parts are spread out here is not a size anyone can use.
+            res.size_override = max((m.size() for m in loaded), key=lambda d: d[0] * d[1] * max(d[2], 1e-6))
+            res.note += " \u00b7 size of largest"
         res.mesh = merge(arrange(loaded))
         res.mesh.parts = len(loaded)
     if res.embedded_thumb is None:

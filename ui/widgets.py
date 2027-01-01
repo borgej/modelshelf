@@ -53,6 +53,8 @@ class FlowLayout(QLayout):
     def _do(self, rect, test):
         x, y, line = rect.x(), rect.y(), 0
         for it in self._items:
+            if it.widget() is not None and it.widget().isHidden():
+                continue
             hint = it.sizeHint()
             nx = x + hint.width() + self._sp
             if nx - self._sp > rect.right() and line > 0:
@@ -80,7 +82,7 @@ class TagChip(QFrame):
         c = theme.C
         self.setStyleSheet(
             f"TagChip {{ background: {c['raised']}; border: 1px solid {c['border']}; border-radius: {theme.R_SM}px; }}"
-            f"QLabel {{ color: {c['text2']}; font-size: 12px; }}"
+            f"QLabel {{ color: {c['text2']}; font-size: {theme.FS_META}px; }}"
             f"QToolButton {{ border: none; background: transparent; padding: 0; }}")
         lay = QHBoxLayout(self)
         lay.setContentsMargins(9, 2, 4 if removable else 9, 2)

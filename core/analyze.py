@@ -19,7 +19,7 @@ from core import formats
 from core.mesh import hex_to_rgb
 
 # Bump when analysis output changes so existing libraries get re-analysed.
-ANALYZER_VERSION = 6
+ANALYZER_VERSION = 7
 THUMB_SIZE = 384
 HASH_CHUNK = 4 * 1024 * 1024
 # Loose files bigger than this are hashed but not parsed (they'd need GBs of RAM).

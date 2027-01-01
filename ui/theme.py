@@ -36,9 +36,9 @@ LIGHT = {
 
 # File-type badge colours, readable on both stages.
 KIND_COLORS = {
-    "dark": {"STL": "#7cb4ff", "3MF": "#ff9a5c", "OBJ": "#c4a5ff", "GCODE": "#5ee0a8",
+    "dark": {"STL": "#7cb4ff", "3MF": "#4fd1d9", "OBJ": "#c4a5ff", "GCODE": "#5ee0a8",
              "ZIP": "#f5d06b", "CAD": "#f59ac8"},
-    "light": {"STL": "#1d64d8", "3MF": "#c2410c", "OBJ": "#7c3aed", "GCODE": "#047857",
+    "light": {"STL": "#1d64d8", "3MF": "#0e7490", "OBJ": "#7c3aed", "GCODE": "#047857",
               "ZIP": "#a16207", "CAD": "#be185d"},
 }
 
@@ -46,6 +46,9 @@ KIND_COLORS = {
 # ones as a template.
 R_SM = 2     # badges, list rows, checkboxes
 R_MD = 4     # buttons, inputs, cards, panels
+
+# Type scale. Four sizes, so that size says something.
+FS_META, FS_BODY, FS_TITLE, FS_PAGE = 12, 13, 15, 20
 
 # First family that exists wins, so each system gets its own UI font.
 FONT_FAMILIES = ["Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", "Ubuntu", "Cantarell",
@@ -132,19 +135,16 @@ def stylesheet() -> str:
     check = _icon_png("check", "accent_text")
     arrow = _icon_png("chevron", "text2", 12)
     return f"""
-    QWidget {{ color: {c['text']}; font-family: {FONT}; font-size: 13px; }}
+    QWidget {{ color: {c['text']}; font-family: {FONT}; font-size: {FS_BODY}px; }}
     QMainWindow, QDialog, QWidget[role="page"] {{ background: {c['bg']}; }}
     QLabel {{ background: transparent; }}
-    QLabel[role="h1"] {{ font-size: 20px; font-weight: 700; }}
-    QLabel[role="h2"] {{ font-size: 15px; font-weight: 700; }}
-    QLabel[role="h3"] {{ font-size: 11px; font-weight: 700; color: {c['muted']}; letter-spacing: 1px; }}
-    QLabel[role="muted"] {{ color: {c['muted']}; font-size: 12px; }}
-    QLabel[role="sub"] {{ color: {c['text2']}; font-size: 12px; }}
-    QLabel[role="mono"] {{ font-family: {MONO}; font-size: 12px; color: {c['text2']}; }}
-    QLabel[role="statvalue"] {{ font-size: 24px; font-weight: 700; }}
-    QLabel[role="statunit"] {{ font-size: 13px; color: {c['text2']}; font-weight: 600; }}
-    QLabel[role="statlabel"] {{ font-size: 10px; color: {c['muted']}; font-weight: 700; letter-spacing: 1.2px; }}
-    QLabel[role="designer"] {{ color: {c['accent']}; font-size: 12px; }}
+    QLabel[role="h1"] {{ font-size: {FS_PAGE}px; font-weight: 700; }}
+    QLabel[role="h2"] {{ font-size: {FS_TITLE}px; font-weight: 700; }}
+    QLabel[role="h3"] {{ font-size: {FS_META}px; font-weight: 700; color: {c['muted']}; letter-spacing: 1px; }}
+    QLabel[role="muted"] {{ color: {c['muted']}; font-size: {FS_META}px; }}
+    QLabel[role="sub"] {{ color: {c['text2']}; font-size: {FS_META}px; }}
+    QLabel[role="mono"] {{ font-family: {MONO}; font-size: {FS_META}px; color: {c['text2']}; }}
+    QLabel[role="designer"] {{ color: {c['text2']}; font-size: {FS_META}px; }}
     QToolTip {{ background: {c['raised']}; color: {c['text']}; border: 1px solid {c['border']};
                padding: 5px 8px; border-radius: {R_SM}px; }}
 
@@ -153,9 +153,6 @@ def stylesheet() -> str:
     QFrame[role="header"] {{ background: {c['surface']}; border: none;
                              border-bottom: 1px solid {c['border_subtle']}; }}
     QFrame[role="divider"] {{ background: {c['border_subtle']}; border: none; }}
-    QFrame[role="stat"] {{ background: transparent; border: none;
-                           border-right: 1px solid {c['border_subtle']}; }}
-    QFrame[role="stat"][last="true"] {{ border-right: none; }}
 
     QPushButton, QToolButton {{
         background: {c['raised']}; border: 1px solid {c['border']}; border-radius: {R_MD}px;
@@ -180,13 +177,13 @@ def stylesheet() -> str:
     QPushButton[variant="ghost"]:hover, QToolButton[variant="ghost"]:hover {{ background: {c['hover']}; }}
     QPushButton[variant="chip"] {{
         background: transparent; border: 1px solid {c['border']}; border-radius: {R_MD}px;
-        padding: 5px 12px; font-family: {MONO}; font-size: 12px; font-weight: 600; color: {c['text2']};
+        padding: 5px 12px; font-family: {MONO}; font-size: {FS_META}px; font-weight: 600; color: {c['text2']};
     }}
     QPushButton[variant="chip"]:hover {{ border-color: {c['muted']}; color: {c['text']}; }}
     QPushButton[variant="chip"]:checked {{ background: {c['accent_subtle']}; border-color: {c['accent']};
                                            color: {c['accent']}; }}
     QPushButton[variant="seg"] {{ background: transparent; border: none; border-bottom: 2px solid transparent;
-        border-radius: 0; padding: 8px 6px; font-size: 11px; font-weight: 700; color: {c['muted']}; }}
+        border-radius: 0; padding: 8px 6px; font-size: {FS_META}px; font-weight: 700; color: {c['muted']}; }}
     QPushButton[variant="seg"]:hover {{ color: {c['text']}; }}
     QPushButton[variant="seg"]:checked {{ color: {c['accent']}; border-bottom-color: {c['accent']};
                                           background: transparent; }}
@@ -249,7 +246,7 @@ def stylesheet() -> str:
     QStatusBar {{ background: {c['surface']}; border-top: 1px solid {c['border_subtle']};
                   min-height: 30px; }}
     QStatusBar::item {{ border: none; }}
-    QStatusBar QLabel {{ color: {c['text2']}; font-size: 12px; padding: 0 4px; }}
-    QLabel[role="footer"] {{ color: {c['text2']}; font-size: 12px; }}
+    QStatusBar QLabel {{ color: {c['text2']}; font-size: {FS_META}px; padding: 0 4px; }}
+    QLabel[role="footer"] {{ color: {c['text2']}; font-size: {FS_META}px; }}
     QFrame[role="sidefooter"] {{ border: none; border-top: 1px solid {c['border_subtle']}; }}
     """

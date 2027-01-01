@@ -21,13 +21,13 @@ from core.settings import thumbs_dir
 ItemRole = Qt.UserRole + 1
 
 SORTS = {
-    "name": ("Name (A–Z)", lambda i: (i.name.lower(),), False),
+    "name": ("Name (A–Z)", lambda i: (i.label.lower(),), False),
     "newest": ("Newest file", lambda i: (i.mtime or 0,), True),
     "added": ("Recently added", lambda i: (i.added_at or 0,), True),
     "size": ("File size", lambda i: (i.size or 0,), True),
     "model": ("Model size", lambda i: ((i.dim_x or 0) * (i.dim_y or 0) * (i.dim_z or 0),), True),
-    "folder": ("Folder", lambda i: (i.folder.lower(), i.name.lower()), False),
-    "designer": ("Designer", lambda i: (not i.designer, (i.designer or "").lower(), i.name.lower()), False),
+    "folder": ("Folder", lambda i: (i.folder.lower(), i.label.lower()), False),
+    "designer": ("Designer", lambda i: (not i.designer, (i.designer or "").lower(), i.label.lower()), False),
 }
 
 
@@ -41,12 +41,17 @@ class Filter:
     tag: str | None = None
 
     def accepts(self, it: Item, tokens: list[str]) -> bool:
-        if self.kinds and it.kind not in self.kinds:
-            return False
-        if self.status == "favorite" and not it.favorite:
-            return False
-        if self.status in ("to_print", "printed") and it.status != self.status:
-            return False
+        return self.fits_kind(it) and self.fits_status(it) and self.fits_rest(it, tokens)
+
+    def fits_kind(self, it: Item) -> bool:
+        return not self.kinds or it.kind in self.kinds
+
+    def fits_status(self, it: Item) -> bool:
+        if self.status == "favorite":
+            return it.favorite
+        return not self.status or it.status == self.status
+
+    def fits_rest(self, it: Item, tokens: list[str]) -> bool:
         if self.folder and not (it.path.startswith(self.folder + os.sep)):
             return False
         if self.designer is not None and (it.designer or "") != self.designer:
@@ -119,6 +124,26 @@ class LibraryModel(QAbstractListModel):
             self.dataChanged.emit(idx, idx)
             return not self.filter.accepts(it, self._tokens())
         return self.filter.accepts(it, self._tokens())
+
+    def facet_counts(self) -> tuple[dict[str, int], dict[str, int], set[str]]:
+        """How many models each filter button would show if it were pressed now:
+        (per status, per type, types in the library at all)."""
+        f, tokens = self.filter, self._tokens()
+        status = {"": 0, "favorite": 0, "to_print": 0, "printed": 0}
+        kinds: dict[str, int] = {}
+        present = set()
+        for it in self.items.values():
+            present.add(it.kind)
+            if not f.fits_rest(it, tokens):
+                continue
+            if f.fits_kind(it):
+                status[""] += 1
+                status["favorite"] += it.favorite
+                if it.status:
+                    status[it.status] += 1
+            if f.fits_status(it):
+                kinds[it.kind] = kinds.get(it.kind, 0) + 1
+        return status, kinds, present
 
     def remove_ids(self, ids) -> None:
         changed = False

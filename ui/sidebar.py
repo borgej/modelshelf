@@ -26,11 +26,11 @@ class Sidebar(QFrame):
         self.setMinimumWidth(220)
         self.setMaximumWidth(380)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(10, 6, 10, 10)
+        lay.setContentsMargins(12, 6, 12, 12)
         lay.setSpacing(6)
 
         tabs = QHBoxLayout()
-        tabs.setSpacing(14)
+        tabs.setSpacing(12)
         self.group = QButtonGroup(self)
         self.stack = QStackedWidget()
         for i, name in enumerate(("FOLDERS", "DESIGNERS", "TAGS")):
@@ -65,7 +65,7 @@ class Sidebar(QFrame):
         foot = QFrame()
         foot.setProperty("role", "sidefooter")
         fl = QHBoxLayout(foot)
-        fl.setContentsMargins(4, 9, 4, 1)
+        fl.setContentsMargins(4, 8, 4, 1)
         from PySide6.QtWidgets import QLabel
         self.footer_icon = QLabel()
         self.footer = QLabel("")

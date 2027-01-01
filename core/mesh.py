@@ -62,11 +62,19 @@ def merge(meshes: list[Mesh], default_rgb: tuple[float, float, float] | None = N
     return Mesh(tris, colors, parts=sum(m.parts for m in meshes))
 
 
-def arrange(meshes: list[Mesh], gap: float = 6.0) -> list[Mesh]:
-    """Lay separate models out on a grid (for zips holding several files)."""
+ARRANGE_GAP = 0.08          # space between parts, as a share of the largest part
+
+
+def arrange(meshes: list[Mesh]) -> list[Mesh]:
+    """Lay separate models out on a grid (for zips holding several files).
+
+    The space between them follows their size. A fixed distance turned a set of
+    very small parts into specks far apart.
+    """
     meshes = [m for m in meshes if m is not None and m.triangle_count]
     if len(meshes) < 2:
         return meshes
+    gap = ARRANGE_GAP * max(max(m.size()[:2]) for m in meshes)
     cols = int(np.ceil(np.sqrt(len(meshes))))
     out, x, y, row_depth = [], 0.0, 0.0, 0.0
     for i, m in enumerate(meshes):

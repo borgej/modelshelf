@@ -366,3 +366,42 @@ def test_text_colours_have_enough_contrast(mode):
     for t, bg in pairs:
         a, b = sorted((lum(p[t]), lum(p[bg])), reverse=True)
         assert (a + 0.05) / (b + 0.05) >= 4.5, f"{mode}: {t} on {bg}"
+
+
+@pytest.mark.parametrize("name,expected", [
+    ("2623860_Elephant_Family_Puzzle.zip", "Elephant Family Puzzle"),
+    ("Spanner 16mm - 2282196.zip", "Spanner 16mm"),
+    ("3396905_Cable_organizer_ (1).zip", "Cable organizer (1)"),
+    ("plant-support-model_files.zip", "plant-support"),
+    ("5411512.zip", "5411512.zip"),
+    ("Case 2024.zip", "Case 2024"),
+])
+def test_zip_names_are_cleaned_for_display(name, expected):
+    from core.db import download_name
+    assert download_name(name) == expected
+
+
+def test_small_parts_are_packed_closely():
+    from core.mesh import arrange, merge
+    tiny = formats.read_stl(cube_stl_binary()).mesh
+    parts = [Mesh(tiny.tris * 0.1) for _ in range(4)]            # four 1 mm cubes
+    assert max(merge(arrange(parts)).size()[:2]) < 2.5
+
+
+def test_filter_counts_follow_search_and_ignore_their_own_group():
+    from core.db import Item
+    from ui.library_model import LibraryModel
+
+    def item(i, name, kind, status="", fav=False):
+        return Item(id=i, path=f"/m/{name}", root="/m", name=name, ext="", kind=kind, size=1, mtime=i,
+                    status=status, favorite=fav).finish()
+    m = LibraryModel()
+    m.items = {i.id: i for i in (item(1, "bag holder", "STL", "to_print"), item(2, "cup holder", "ZIP", fav=True),
+                                 item(3, "clip", "STL"))}
+    m.filter.text = "holder"
+    status, kinds, present = m.facet_counts()
+    assert status == {"": 2, "favorite": 1, "to_print": 1, "printed": 0}
+    assert kinds == {"STL": 1, "ZIP": 1} and present == {"STL", "ZIP"}
+    m.filter.kinds = {"ZIP"}                 # narrows the status counts, not the type counts
+    status, kinds, _ = m.facet_counts()
+    assert status[""] == 1 and status["to_print"] == 0 and kinds == {"STL": 1, "ZIP": 1}

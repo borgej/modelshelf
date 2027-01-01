@@ -18,7 +18,10 @@ from ui import icons, theme
 from ui.library_model import ItemRole, LibraryModel, ThumbCache
 
 GAP = 16
-TEXT_H = 84
+LINE_H = 19           # one line of the model name
+META_H = 17           # one line of small text
+PAD = 8
+TEXT_H = PAD + 2 * LINE_H + 2 + META_H + PAD + META_H + PAD      # always room for a two-line name
 
 
 def fmt_size(n: int | None) -> str:
@@ -69,10 +72,10 @@ class CardDelegate(QStyledItemDelegate):
         self.view = view
         self.thumbs = thumbs
         self._scaled: dict[tuple, QPixmap] = {}
-        self.f_name = _font(13, QFont.DemiBold)
-        self.f_sub = _font(11.5)
-        self.f_mono = _font(11, mono=True)
-        self.f_badge = _font(10, QFont.Bold, mono=True)
+        self.f_name = _font(theme.FS_TITLE, QFont.DemiBold)
+        self.f_sub = _font(theme.FS_META)
+        self.f_mono = _font(theme.FS_META, mono=True)
+        self.f_badge = _font(theme.FS_META, QFont.Bold, mono=True)
 
     def sizeHint(self, option, index):
         return self.view.gridSize()
@@ -192,34 +195,36 @@ class CardDelegate(QStyledItemDelegate):
         # --- text
         tx = r.left() + 12
         tw = r.width() - 24
-        ty = stage.bottom() + 9
+        ty = stage.bottom() + PAD
         p.setPen(theme.qc("text"))
         p.setFont(self.f_name)
         fm = QFontMetrics(self.f_name)
-        title = it.title if it.title and it.kind == "3MF" and len(it.title) > 2 else it.name
-        lines = _wrap2(title, fm, tw)
+        lines = _wrap2(it.label, fm, tw)
         for i, line in enumerate(lines):
-            p.drawText(QRectF(tx, ty + i * 17, tw, 18), Qt.AlignLeft | Qt.AlignVCenter, line)
-        ty += 17 * len(lines) + 2
+            p.drawText(QRectF(tx, ty + i * LINE_H, tw, LINE_H), Qt.AlignLeft | Qt.AlignVCenter, line)
+        ty += LINE_H * len(lines) + 2
         p.setFont(self.f_sub)
         if it.designer:
-            p.setPen(theme.qc("accent"))
+            p.setPen(theme.qc("text2"))
             sub = f"by {it.designer}"
         else:
             p.setPen(theme.qc("muted"))
             sub = os.path.basename(it.folder) or it.folder
-        p.drawText(QRectF(tx, ty, tw, 16), Qt.AlignLeft | Qt.AlignVCenter,
+        p.drawText(QRectF(tx, ty, tw, META_H), Qt.AlignLeft | Qt.AlignVCenter,
                    QFontMetrics(self.f_sub).elidedText(sub, Qt.ElideRight, int(tw)))
 
         # --- footer
-        fy = r.bottom() - 24
+        fy = r.bottom() - PAD - META_H
         p.setFont(self.f_mono)
         p.setPen(theme.qc("muted"))
-        p.drawText(QRectF(tx, fy, tw, 16), Qt.AlignLeft | Qt.AlignVCenter, fmt_size(it.size))
+        left = fmt_size(it.size)
         right = fmt_dims(it) or fmt_duration(it.print_time) or (it.note if it.kind == "ZIP" else "")
         fmm = QFontMetrics(self.f_mono)
-        right = fmm.elidedText(right, Qt.ElideLeft, int(tw - fmm.horizontalAdvance(fmt_size(it.size)) - 12))
-        p.drawText(QRectF(tx, fy, tw, 16), Qt.AlignRight | Qt.AlignVCenter, right)
+        if fmm.horizontalAdvance(left) + 12 + fmm.horizontalAdvance(right) > tw and right:
+            left = ""            # a cut-off measurement reads as a wrong one: drop the file size instead
+        p.drawText(QRectF(tx, fy, tw, META_H), Qt.AlignLeft | Qt.AlignVCenter, left)
+        p.drawText(QRectF(tx, fy, tw, META_H), Qt.AlignRight | Qt.AlignVCenter,
+                   fmm.elidedText(right, Qt.ElideRight, int(tw)))
         p.restore()
 
 
