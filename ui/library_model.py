@@ -88,8 +88,8 @@ class LibraryModel(QAbstractListModel):
         it = self.visible[index.row()]
         if role == ItemRole:
             return it
-        if role == Qt.DisplayRole:
-            return it.name
+        if role == Qt.DisplayRole:          # also type-to-jump and screen readers
+            return it.label
         if role == Qt.ToolTipRole:
             return it.path
         return None
@@ -139,7 +139,7 @@ class LibraryModel(QAbstractListModel):
             if f.fits_kind(it):
                 status[""] += 1
                 status["favorite"] += it.favorite
-                if it.status:
+                if it.status and it.status in status:
                     status[it.status] += 1
             if f.fits_status(it):
                 kinds[it.kind] = kinds.get(it.kind, 0) + 1

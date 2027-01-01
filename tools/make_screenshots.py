@@ -55,8 +55,7 @@ def main(library: str) -> None:
     w.setAttribute(Qt.WA_DontShowOnScreen)
     w.resize(1500, 920)
     w.show()
-    while w.scan is None:
-        wait(100)
+    wait(1500)               # the scan starts by itself, and may be over in no time
     while w.scan is not None:
         wait(200)
 

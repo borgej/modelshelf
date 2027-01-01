@@ -163,6 +163,9 @@ Mark models as **To print** or **Printed**, star your favourites, add tags and
 write notes such as the settings that worked. If you move or rename a file
 later, ModelShelf recognises it by its content and keeps your tags and notes.
 
+While no model is selected, the details panel lists your print queue, or the
+newest files when the queue is empty.
+
 ### Open straight in your slicer
 
 One click (or Ctrl+O) opens the selected models in your slicer. ModelShelf finds
@@ -217,6 +220,8 @@ drive download it, so add just the folder with your models rather than the whole
 drive.
 
 ### Keyboard shortcuts
+
+Everything can be reached with Tab, and a ring shows where you are.
 
 | Key | Action |
 | :-- | :-- |

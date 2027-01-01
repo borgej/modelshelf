@@ -674,6 +674,7 @@ def read_zip(data_or_path) -> LoadResult:
             res.designer = res.designer or r.designer
         if r.embedded_thumb and res.embedded_thumb is None:
             res.embedded_thumb = r.embedded_thumb
+    loaded = [m for m in loaded if m.triangle_count]      # an empty part has no size
     if loaded:
         if len(loaded) > 1:
             # How far the parts are spread out here is not a size anyone can use.

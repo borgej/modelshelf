@@ -405,3 +405,21 @@ def test_filter_counts_follow_search_and_ignore_their_own_group():
     m.filter.kinds = {"ZIP"}                 # narrows the status counts, not the type counts
     status, kinds, _ = m.facet_counts()
     assert status[""] == 1 and status["to_print"] == 0 and kinds == {"STL": 1, "ZIP": 1}
+
+
+def test_zip_with_an_empty_part_still_gets_a_preview(tmp_path):
+    p = tmp_path / "set.zip"
+    with zipfile.ZipFile(p, "w") as z:
+        z.writestr("a.stl", cube_stl_binary())
+        z.writestr("empty.stl", b"\0" * 84)
+    res = formats.read_zip(str(p))
+    assert res.mesh.triangle_count == 12 and res.mesh.parts == 1
+
+
+def test_unknown_status_does_not_break_the_library():
+    from core.db import Item
+    from ui.library_model import LibraryModel
+    m = LibraryModel()
+    m.items = {1: Item(id=1, path="/m/a.stl", root="/m", name="a.stl", ext=".stl", kind="STL", size=1, mtime=1,
+                       status="from-the-future").finish()}
+    assert m.facet_counts()[0][""] == 1

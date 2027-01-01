@@ -12,6 +12,8 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QRectF, Qt, QTimer
 from PySide6.QtGui import QGuiApplication, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QWidget
 
+from shiboken6 import getCppPointer
+
 from ui import theme
 
 WIDTH = 2
@@ -78,7 +80,7 @@ class FocusRing(QObject):
             r.hide()
 
     def _ring(self, window: QWidget) -> _Ring:
-        key = id(window)
+        key = getCppPointer(window)[0]       # Qt can hand out a new Python object each time
         if key not in self._rings:
             self._rings[key] = _Ring(window)
             window.destroyed.connect(lambda *_: self._rings.pop(key, None))
@@ -87,7 +89,8 @@ class FocusRing(QObject):
     def _place(self):
         w = QApplication.focusWidget()
         self._hide()
-        if not self._keyboard or w is None or w.isWindow() or w.visibleRegion().isEmpty():
+        if not self._keyboard or w is None or w.isWindow() or w.visibleRegion().isEmpty() \
+                or w.window().windowType() == Qt.Popup:      # an open list marks its own row
             return
         # Only the part that is in view: a control can be half scrolled away.
         seen = w.visibleRegion().boundingRect()
