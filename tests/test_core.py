@@ -399,11 +399,11 @@ def test_filter_counts_follow_search_and_ignore_their_own_group():
     m.items = {i.id: i for i in (item(1, "bag holder", "STL", "to_print"), item(2, "cup holder", "ZIP", fav=True),
                                  item(3, "clip", "STL"))}
     m.filter.text = "holder"
-    status, kinds, present = m.facet_counts()
+    status, kinds, present, _ = m.facet_counts()
     assert status == {"": 2, "favorite": 1, "to_print": 1, "printed": 0}
     assert kinds == {"STL": 1, "ZIP": 1} and present == {"STL", "ZIP"}
     m.filter.kinds = {"ZIP"}                 # narrows the status counts, not the type counts
-    status, kinds, _ = m.facet_counts()
+    status, kinds, _, _ = m.facet_counts()
     assert status[""] == 1 and status["to_print"] == 0 and kinds == {"STL": 1, "ZIP": 1}
 
 
@@ -423,3 +423,34 @@ def test_unknown_status_does_not_break_the_library():
     m.items = {1: Item(id=1, path="/m/a.stl", root="/m", name="a.stl", ext=".stl", kind="STL", size=1, mtime=1,
                        status="from-the-future").finish()}
     assert m.facet_counts()[0][""] == 1
+
+
+def test_similar_filament_shades_become_one_swatch():
+    from core.colors import group_colours
+    groups = group_colours([["#FFFFFF"], ["#fbffff", "#36A8E1"], ["#36A8E1FF"], ["#000000"], ["#161616"], ["bad"]], 24)
+    assert [(g.name, g.count) for g in groups] == [("Light blue", 2), ("White", 2), ("Black", 2)]
+    assert len(group_colours([["#FFFFFF"], ["#000000"], ["#FF0000"]], 2)) == 2
+
+
+def test_colour_filter_matches_any_shade_and_counts():
+    from core.colors import group_colours
+    from core.db import Item
+    from ui.library_model import LibraryModel
+    m = LibraryModel()
+    for i, (cols, kind) in enumerate(((["#FFFFFF"], "3MF"), (["#FBFFFF", "#D62828"], "3MF"), ([], "STL")), 1):
+        m.items[i] = Item(id=i, path=f"/m/{i}", root="/m", name=str(i), ext="", kind=kind, size=1, mtime=i,
+                          colors=cols).finish()
+    groups = group_colours([i.colors for i in m.items.values()], 24)
+    white = next(g for g in groups if g.name == "White")
+    m.filter.colours = set(white.members)
+    m.refilter()
+    assert {i.id for i in m.visible} == {1, 2}
+    status, kinds, _, colours = m.facet_counts(groups)
+    assert status[""] == 2 and kinds == {"3MF": 2}
+    assert colours[white.hex] == 2 and sum(colours.values()) == 3       # ignores its own filter
+
+
+def test_every_swatch_has_its_own_name():
+    from core.colors import group_colours
+    names = [g.name for g in group_colours([["#F28C28"], ["#FF6A13"], ["#FF8000"], ["#2A2A2C"], ["#000000"]], 24)]
+    assert len(names) == len(set(names))

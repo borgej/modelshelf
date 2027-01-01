@@ -39,9 +39,13 @@ class Filter:
     folder: str = ""            # path prefix
     designer: str | None = None
     tag: str | None = None
+    colours: set[str] = field(default_factory=set)      # any of these shades
 
     def accepts(self, it: Item, tokens: list[str]) -> bool:
-        return self.fits_kind(it) and self.fits_status(it) and self.fits_rest(it, tokens)
+        return self.fits_kind(it) and self.fits_status(it) and self.fits_colour(it) and self.fits_rest(it, tokens)
+
+    def fits_colour(self, it: Item) -> bool:
+        return not self.colours or not self.colours.isdisjoint(it.colour_set)
 
     def fits_kind(self, it: Item) -> bool:
         return not self.kinds or it.kind in self.kinds
@@ -125,25 +129,31 @@ class LibraryModel(QAbstractListModel):
             return not self.filter.accepts(it, self._tokens())
         return self.filter.accepts(it, self._tokens())
 
-    def facet_counts(self) -> tuple[dict[str, int], dict[str, int], set[str]]:
+    def facet_counts(self, groups=()) -> tuple[dict[str, int], dict[str, int], set[str], dict[str, int]]:
         """How many models each filter button would show if it were pressed now:
-        (per status, per type, types in the library at all)."""
+        (per status, per type, types in the library at all, per colour group)."""
         f, tokens = self.filter, self._tokens()
         status = {"": 0, "favorite": 0, "to_print": 0, "printed": 0}
         kinds: dict[str, int] = {}
         present = set()
+        owner = {shade: g.hex for g in groups for shade in g.members}
+        colours: dict[str, int] = {}
         for it in self.items.values():
             present.add(it.kind)
             if not f.fits_rest(it, tokens):
                 continue
-            if f.fits_kind(it):
+            kind, stat, colour = f.fits_kind(it), f.fits_status(it), f.fits_colour(it)
+            if kind and colour:
                 status[""] += 1
                 status["favorite"] += it.favorite
                 if it.status and it.status in status:
                     status[it.status] += 1
-            if f.fits_status(it):
+            if stat and colour:
                 kinds[it.kind] = kinds.get(it.kind, 0) + 1
-        return status, kinds, present
+            if kind and stat:
+                for h in {owner[c] for c in it.colour_set if c in owner}:
+                    colours[h] = colours.get(h, 0) + 1
+        return status, kinds, present, colours
 
     def remove_ids(self, ids) -> None:
         changed = False

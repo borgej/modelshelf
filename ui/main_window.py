@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHB
                                QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton,
                                QSlider, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
+from core.colors import group_colours
 from core.db import Library
 from core.system import FILE_MANAGER, TRASH, find_slicers, launch, reveal, slicer_takes_zip, stop_workers
 from core.mesh import fmt_date
@@ -26,6 +27,7 @@ from ui.dialogs import AboutDialog, COFFEE_URL, DuplicatesDialog, LogWindow, Set
 from ui.grid import LibraryGrid, fmt_size
 from ui.library_model import SORTS, LibraryModel, ThumbCache
 from ui.sidebar import Sidebar
+from ui.swatches import MAX_SWATCHES, FilamentRack
 from ui.widgets import FlowLayout, SearchBox, TagChip, hline, icon_button, label, open_external, refresh_icons
 from version import __version__
 
@@ -250,6 +252,11 @@ class MainWindow(QMainWindow):
         self.size_slider.setFixedHeight(self.b_panel.sizeHint().height())
         page.addLayout(chip_row)
 
+        # ---- filament colours in the library
+        self.rack = FilamentRack()
+        self.rack.changed.connect(self._colours_changed)
+        page.addWidget(self.rack)
+
         # ---- filters chosen in the sidebar, always in sight
         self.filter_bar = QWidget()
         self.filter_flow = FlowLayout(self.filter_bar, 6)
@@ -370,10 +377,14 @@ class MainWindow(QMainWindow):
 
     def _rebuild_sidebar(self):
         self.sidebar.rebuild(list(self.model.items.values()), self._roots_norm())
+        groups = group_colours([i.colors for i in self.model.items.values()], MAX_SWATCHES)
+        if self.rack.set_groups(groups):
+            self._colours_changed()
         self._update_kind_counts()
 
     def _update_kind_counts(self):
-        status, kinds, present = self.model.facet_counts()
+        status, kinds, present, colours = self.model.facet_counts([s.group for s in self.rack.swatches])
+        self.rack.set_counts(colours)
         for kind, b in self.kind_chips.items():
             b.setText(f"{kind if kind != 'GCODE' else 'G-code'} · {kinds.get(kind, 0)}")
             b.setVisible(kind in present or b.isChecked())
@@ -458,21 +469,28 @@ class MainWindow(QMainWindow):
         return [(k, v) for k, v in (("folder", os.path.basename(f.folder) or f.folder), ("designer", f.designer),
                                     ("tag", f.tag)) if v]
 
+    def _colours_changed(self):
+        self.model.filter.colours = self.rack.members()
+        self.model.refilter()
+
     def _filter_summary(self) -> list[str]:
         f = self.model.filter
         out = [f"\u201c{f.text.strip()}\u201d"] if f.text.strip() else []
         out += [f"{k} {v}" for k, v in self._sidebar_filters()]
         out += [{"favorite": "favourites", "to_print": "to print", "printed": "printed"}[f.status]] if f.status else []
-        return out + (["type " + " or ".join(sorted(f.kinds))] if f.kinds else [])
+        out += ["type " + " or ".join(sorted(f.kinds))] if f.kinds else []
+        names = [g.name.lower() for g in self.rack.checked()]
+        return out + (["filament " + " or ".join(names)] if names else [])
 
     def _update_filter_bar(self):
-        active = self._sidebar_filters()
+        active = [(k, v, "") for k, v in self._sidebar_filters()]
+        active += [("filament", g.name, g.hex) for g in self.rack.checked()]
         if active != self.filter_bar.property("shown"):
             self.filter_bar.setProperty("shown", active)
             self.filter_flow.clear()
-            for kind, value in active:
+            for kind, value, colour in active:
                 chip = TagChip(f"{kind.capitalize()}: {value}")
-                chip.removed.connect(lambda _t, k=kind: self.sidebar.clear_filter(k))
+                chip.removed.connect(lambda _t, k=kind, c=colour: self.rack.uncheck(c) if c else self.sidebar.clear_filter(k))
                 self.filter_flow.addWidget(chip)
                 chip.show()
         self.filter_bar.setVisible(bool(active))
@@ -496,6 +514,7 @@ class MainWindow(QMainWindow):
             b.setChecked(False)
         self.model.filter.kinds = set()
         self._set_status_filter("")
+        self.rack.uncheck()
         self.model.filter.designer = None
         self.model.filter.tag = None
         self.sidebar.reset()

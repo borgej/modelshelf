@@ -16,6 +16,7 @@ import threading
 import time
 from dataclasses import dataclass, field
 
+from core.colors import normalise
 from core.settings import data_dir
 
 SCHEMA = """
@@ -97,9 +98,11 @@ class Item:
     # Derived, not stored
     folder: str = ""
     search_blob: str = ""
+    colour_set: frozenset = frozenset()
 
     def finish(self) -> "Item":
         self.folder = os.path.dirname(self.path)
+        self.colour_set = frozenset(c for c in map(normalise, self.colors) if c)
         self.search_blob = " ".join(
             [self.name, self.title or "", self.designer or "", self.folder, " ".join(self.tags),
              self.notes or "", self.kind, self.label]
